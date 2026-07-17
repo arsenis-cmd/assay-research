@@ -1,0 +1,14 @@
+Copyright (c) 2026 Arsenios Papachristos
+
+This writeup — the prose, results, figures, and narrative in this repository —
+is licensed under the Creative Commons Attribution 4.0 International License
+(CC BY 4.0). You are free to share and adapt the material for any purpose,
+including commercially, provided you give appropriate credit.
+
+Full license text: https://creativecommons.org/licenses/by/4.0/legalcode
+Human-readable summary: https://creativecommons.org/licenses/by/4.0/
+
+Note: this license covers the writeup only. The production memory substrate
+(the representation, composition mechanism, governance implementation, and
+capacity configuration described here at a high level) is NOT part of this
+repository and is not licensed for use.
