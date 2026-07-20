@@ -1,20 +1,25 @@
 # Governed, Composable Agent Memory — measured results
 
 *A research program on agent memory that can be **governed** (revoke a bad source and everything
-derived from it vanishes, provably), **accumulated without forgetting**, and made a
-**differentiable part of a transformer's forward pass**. This page leads with the measured
-results. The production substrate implementation is private; what follows is what was proven, at
-what scale, and how it was measured.*
+derived from it becomes underivable, provably), **accumulated without forgetting**, made a
+**differentiable part of a transformer's forward pass**, and — at the frontier — read as
+**computation**, not just storage. This page leads with the measured results and states the honest
+bound on every one. The production substrate implementation is private; what follows is **what was
+proven, at what scale, and how it was measured** — not the moat code.*
 
 The productized front — a drop-in write gate for [Mem0](https://github.com/mem0ai/mem0) — is open
 source: **[assay →](https://github.com/arsenis-cmd/assay)**.
 
+> **How to read this.** Every result below is preregistered (pass/fail committed before the run),
+> seeded, and reproducible; failures are kept in the record (see *Methodology*). Claims are stated
+> with their bound in the same breath: *lab/toy scale* throughout, no production-traffic benchmark,
+> and the frontier results (memory-as-computation, the factorization escape, discovery) are
+> conditional proofs-of-possibility on constructed cases — **not** solved systems. Read it as a
+> research record, not a pitch.
+
 ---
 
-## The results
-
-Four things, measured. Every experiment was preregistered (pass/fail criteria committed before the
-run), seeded, and reproducible; failures are kept in the record (see *Methodology*).
+## Part I — Governed memory that accumulates without forgetting
 
 ### 1. Sound-complete revocation — provably surgical forgetting
 
@@ -28,152 +33,272 @@ independently-supported knowledge survives** — with **zero leaks**.
   (0 revocation-caused deaths — nothing independently supported is wrongly dropped). Revocation is
   *minimal-mutilation belief revision*, measured — not a policy bolted on.
 
-Why it matters: in a vector database, "un-remember everything that came from this compromised
-feed" is a cascade of bookkeeping you hope you got right. Here it is an algebraic identity.
+Why it matters: in a vector database, "un-remember everything from this compromised feed" is a cascade
+of bookkeeping you hope you got right. Here it is an algebraic identity. **Bound:** toy knowledge
+graph (154 audited derivations), synthetic sources.
 
 ### 2. Forgetting-free accumulation — vs. catastrophic forgetting, head-to-head
 
-Same facts, same order, same seed — only the storage mechanism differs. Learn fact-set **A**, then
-add fact-set **B**, then re-check recall of **A**.
+Same facts, same order, same seed — only the storage mechanism differs. Learn fact-set **A**, then add
+fact-set **B**, then re-check recall of **A**.
 
 | | recall(A) before B | **recall(A) after B** | recall(B) |
 |---|---|---|---|
 | **substrate** | 1.000 | **1.000** (non-destructive) | 0.969 |
 | **weight-update baseline** (small model) | 1.000 | **0.000** (catastrophic forgetting) | 1.000 |
 
-The **gap is 1.000.** Adding B left the substrate's recall of A *exactly flat* while the baseline's
-*collapsed to zero.*
-
-The result is fair because of two controls:
-- **Joint control (the fairness linchpin):** trained on A ∪ B *together*, the baseline model
-  reaches recall(A)/recall(B) = **0.984 / 1.000** — it **can** hold both. So the collapse is real
+The **gap is 1.000.** Two controls make it fair:
+- **Joint control (the fairness linchpin):** trained on A ∪ B *together*, the baseline reaches
+  recall(A)/recall(B) = **0.984 / 1.000** — it **can** hold both, so the collapse is real
   catastrophic forgetting from the *sequential* regime, not model incapacity or a rigged task.
-- **Replay comparison:** the standard mitigation (replay) recovers A only in proportion to how much
-  old data you re-store — buffer 12% → 0.125, 50% → 0.500, **100% → 1.000.** Replay buys retention
-  by **storing all of A**; the substrate is non-destructive **for free** (no replay buffer, no
-  per-task regularization).
+- **Replay comparison:** replay recovers A only in proportion to how much old data you re-store —
+  buffer 12% → 0.125, 50% → 0.500, **100% → 1.000.** Replay buys retention by *storing all of A*; the
+  substrate is non-destructive **for free**.
+
+**Bound:** small scale (D=2048, 64 facts), an MLX MLP baseline — this demonstrates the *mechanism* of
+non-destructive accumulation within capacity, **not** "solved continual learning."
 
 ### 3. Capacity scales favorably — a soft, growing envelope, not a wall
 
-The obvious objection is "sure, until it fills up." Measured: the usable capacity **grows with
-dimension**, and past it the substrate degrades **gracefully** (no cliff).
+"Sure, until it fills up." Measured: usable capacity **grows with dimension**, and past it the
+substrate degrades **gracefully** (no cliff).
 
 | dimension D | 1024 | 2048 | 4096 | 8192 | scaling |
 |---|---|---|---|---|---|
-| recall≥0.95 ceiling (facts/register) | 84 | 152 | 284 | 549 | **grows, slope ≈ 0.90** |
+| recall≥0.95 ceiling (facts/register) | 84 | 152 | 284 | 549 | grows, log-log slope ≈ 0.90 |
 | half-recall capacity N* | 187 | 357 | 633 | 1170 | near-linear (∼ D/log D) |
 
-- **Both** the recall-ceiling **and** a stricter signal-quality (margin) ceiling grow with D — so
-  the favorable scaling isn't masking hidden fragility (checked explicitly).
-- **Graceful degradation:** past the ceiling, recall declines smoothly over a wide band
-  (∼1.6–2.0× N*), not a cliff — categorically unlike the baseline's one-step collapse to zero.
+Both the recall ceiling **and** a stricter signal-quality (margin) ceiling grow with D — so the
+favorable scaling isn't masking hidden fragility (checked explicitly). Degradation past the ceiling is
+smooth over a wide band (∼1.6–2.0× N*), categorically unlike the baseline's one-step collapse.
+**Bound:** per-register (≈ 0.07·D facts at 95% recall); production scale needs sharding across
+registers *and* dimension (see §7–8).
 
-You buy capacity with dimension, and it fails soft. (Honest bound below: this is *per-register*;
-production scale comes from sharding across relations **and** dimension.)
+---
+
+## Part II — Memory in the forward pass
 
 ### 4. The bridge runs in a forward pass — a differentiable, load-bearing memory
 
-The substrate's read is not a database call bolted beside a model. Inserted into a small (untrained)
-transformer's forward pass, it is a **differentiable, content-addressing component whose output
-provably depends on what memory holds**:
+Inserted into a small (untrained) transformer's forward pass, the substrate read is a
+**differentiable, content-addressing component whose output provably depends on what memory holds**:
 
-- **Load-bearing (ablation-confirmed):** changing a stored fact changes the model's output;
-  **ablating the read drives that dependence to exactly zero** (dependence ratio ≈ 10³⁰). The
-  memory is doing the work, not a memorizing network (the transformer is untrained).
-- **Differentiable end-to-end — including *into* the memory:** gradients flow from a loss on the
-  output back through the read to the query and **into the stored register** (∂loss/∂memory ≠ 0,
-  finite-difference-verified). *The memory contents are a learnable parameter* — a trained system
-  could learn what to store, not just read it.
-- **Composition runs in the forward pass:** the model retrieves a **derived relationship A→C that
-  was never stored** (from stored A→B and B→C, recomputed at read time) at high fidelity, and it is
-  **pivot-blind** — the output depends on the *derived* answer, not a lookup of the intermediate.
-  Nothing else composes derived relationships *inside* a forward pass.
+- **Load-bearing (ablation-confirmed):** changing a stored fact changes the output; **ablating the
+  read drives that dependence to exactly zero** (dependence ratio ≈ 10³⁰). The memory does the work,
+  not a memorizing network (the transformer is untrained).
+- **Differentiable end-to-end, including *into* the memory:** gradients flow from a loss on the output
+  back through the read to the query and **into the stored register** (∂loss/∂memory ≠ 0,
+  finite-difference-verified). *The memory contents are a learnable parameter.*
+- **Composition runs in the forward pass:** the model retrieves a **derived relationship A→C that was
+  never stored** (from stored A→B and B→C, recomputed at read time) at fidelity 0.931, **pivot-blind**
+  (depends on the derived answer, not a lookup of the intermediate).
 
-Separately, the readout was proven — analytically and to machine precision — to be **an attention
-operation** (a kernel-attention retrieval followed by a softmax-attention cleanup). Memory-as-
-attention is not a metaphor here; it is an identity.
+Separately, the readout was proven — analytically and to machine precision (residuals ≤ 2.6e-16) — to
+be **an attention operation** (kernel-attention retrieval ∘ softmax-attention cleanup). Memory-as-
+attention is an identity here, not a metaphor. **Bound:** toy scale (D=256), **untrained** — this
+proves the read *runs and differentiates*, **not** any task-performance claim.
 
-*(Toy scale, untrained — see honest bounds. The point is that the mechanism runs and differentiates,
-not a task-performance claim.)*
+---
 
-### And the productized gate works on real data
+## Part III — Memory as computation (the frontier, and its honest limit)
 
-The open-source write-gate ([assay](https://github.com/arsenis-cmd/assay)), evaluated on public
-agent-memory corpora with a **real sentence encoder** and a **held-out** test split (policy tuned on
-train, frozen, evaluated on unseen data): **100% poison rejection, 99.2% contradiction catch, +63pt
-memory precision vs. store-everything, +29pt multi-hop QA integrity.** These are held-out benchmark
-numbers, not production-traffic metrics (see bounds).
+This is the frontier of the program. Everything here is a **conditional proof-of-possibility on a
+constructed case**, stated with its bound — not a working system.
+
+### 5. Memory-as-computation — store *transformations*, not just values
+
+The same representation that stores a fact-as-value can be read as a **rank-1 linear transformation** —
+a small weight that *transforms* an input, rather than a value looked up. Measured at the minimal
+(rank-1) scale:
+
+- **Apply / revoke / compose all hold at rank 1:** applying a stored transformation to its key
+  recovers the right output (1.000); revoking its source collapses its application (1.000 → 0.000)
+  while independent transformations survive; and **two stored transformations compose into their
+  functional composition — a map that was never stored** (1.000), pivot-blind. A value store cannot
+  produce an unstored composed map; this is genuinely compositional, not a relabeled lookup.
+- **The rank envelope** (how rich a transformation the substrate holds): *applying* a rank-r
+  transformation holds to **r ≈ 64** (the single-register capacity), but *composing* two rank-r
+  transformations breaks at **r\* ≈ 8** (favorable/aligned) — **r\* ≈ 4** accounting for misalignment.
+
+**Bound (important):** rank-1 *linear* transformations, toy scale, standalone substrate — **no real
+neural-network adapters, no model, no task.** This is a **proof-of-possibility that the substrate's
+primitive, read as a linear operator, gives composable + revocable transformations — bounded to
+r\* ≈ 8.** It is *not* "memory-as-computation works."
+
+### 6. The composition wall — O(r²), and why it is fundamental
+
+Why does composition break at r\* ≈ 8? Composing two dense rank-r superpositions produces **r
+matched-pivot signal terms + O(r²) mismatched-pivot cross-terms** ("siblings") that flood the readout.
+Signal grows O(r), interference O(r²) → the ceiling sits at r\* ∼ √D. This is a diagnosis, and we
+tested whether it can be engineered away:
+
+- **Bind-tweaks cannot lift it (proven).** Alternative binds — phase-structured keys, role-typed
+  per-component binds — were compared head-to-head against the baseline. **Verdict: WALL-CONFIRMED** —
+  no guard-passing variant raises r\*; past r ≈ 16 every variant collapses identically. The O(r²) wall
+  is **fundamental to dense symmetric superposition**, not an artifact of one bind.
+- **Sharding scales storage but not composition.** Sharded storage grows linearly (independent
+  registers, content-routed retrieval holds to 6400 facts / 128 shards) — but *composition across
+  shards* is an O(S²) shard-pair problem: **the same quadratic, one limit inside a register (rank
+  ceiling) and one across registers (cross-shard composition).**
+- **Better routers cannot fix fuzzy retrieval, either.** For approximate ("fuzzy") queries, no
+  re-weighting of the cleanup scores beats the baseline router — routing is **probe-signal-limited**;
+  the fix is better key *embeddings* (a different signal), not a smarter router.
+
+**Bound:** proven fundamental for *dense superposition* at toy scale. This is the wall the next result
+escapes — by not using dense superposition.
+
+### 7. The factorization escape — store generators, generate on read
+
+If the r facts are generated by **k ≪ r underlying factors**, store the **k generators** and
+**generate facts on read** — the r facts never coexist as a dense superposition, so the O(r²)
+interference never forms.
+
+- **Given a known factorization, it escapes by ∼880×.** Generating on-demand from k stored generators
+  composes correctly up to **r_eff ≈ 7000 facts (from k ≈ 84 generators)** versus the direct wall at
+  **r\* ≈ 8** — the ceiling moves from O(r²) in fact-space to **O(k) factor-recall** in factor-space
+  (it breaks in *k*, not *r*).
+- **The materialize control is the load-bearing proof.** Regenerate the same facts from the generators
+  and **re-superpose them into a dense register**, then compose — and the wall comes **straight back
+  (composes ≈ 0).** So the escape is the *absence of coexistence*, not the factoring itself: it works
+  **only** because on-demand generation never materializes the r facts together.
+
+**Bound (the headline condition):** this holds **GIVEN a known factorization** — the recipes (which
+generators make each fact) are supplied. It requires on-demand generation (materializing kills it) and
+is not pivot-blind. Rank-1 linear, toy. It is a **conditional proof-of-possibility: *if* knowledge can
+be factored, the mechanism escapes** — **not** "escaped the wall." *Discovering* the factorization of
+arbitrary knowledge is the named open flagship (§8).
+
+### 8. Discovery — possible on the clean case
+
+The escape needs a factorization. Can one be discovered from the facts alone? On the **clean planted
+case** (facts constructed from k hidden factors, so ground truth exists to check against):
+
+- **Factors are recoverable given k.** Standard rank-1 decomposition recovers the planted factors
+  exactly — gauge-invariant match to ground truth **1.000** (vs **0.027** for random factors) — and
+  the recovered factors drive the escape end-to-end (detect → recover → compose), not just fit.
+- **k itself is detectable — via the right spectrum.** The raw fact matrix has rank k² (its gap is at
+  k², a wrong-value trap); the **subject-representative covariance** has a sharp gap at the **true k**.
+  Detect-then-recover works using the *detected* k, not the true one. And it detects *effective* rank,
+  not fact-count: making a factor redundant drops the estimate to **k − 1** where √(fact-count) stays
+  k — so it tracks real structure, not the grid.
+
+**Bound:** the **clean, exactly-factored** case only. Discovery on **messy / approximate / noisy /
+unknown-fact-count** knowledge — where the spectral gap blurs and clean recovery degrades — is
+**untested and is the flagship's actual difficulty.** This establishes discovery is *possible on the
+clean case* (the program's first rungs hold), **not** that discovery is solved. The clean-case
+k-detection is also partly *structural* (it presupposes the grid grouping); the redundant-factor result
+is what makes it a genuine detection rather than fact-counting.
+
+### 9. The moat survives factorization — sound-complete revocation on the factored representation
+
+Does the product's core guarantee (§1) survive the factored representation? Measured:
+
+- **Complete + selective + zero-leak.** Revoke a generator → **every** fact that used it becomes
+  underivable (100%, the revoked relationship is never recovered), unrelated facts stay intact
+  (fidelity ≥ 0.99), exact subtraction (residual ∼1e-14, machine zero — matching the direct
+  substrate).
+- **The over-determined case (sound *and* complete).** A conclusion reachable via **two independent
+  factor-paths survives** revoking one (1.000 — validly-supported knowledge is not over-revoked); a
+  **sole-support conclusion dies** (1.000). Sole-support dies (sound), independent-support survives
+  (complete) — the same belief-revision property as the direct substrate, now on the factored form,
+  and *structurally simpler* (a generator's absence dispositively refuses generation — no support-DAG).
+
+**Bound:** given known factorization, toy scale. **The escape and the moat are compatible** — the
+governance guarantee is preserved on the representation that escapes the wall.
+
+---
+
+## And the productized gate works on real data
+
+The open-source write-gate ([assay](https://github.com/arsenis-cmd/assay)), evaluated on a public
+agent-memory corpus (LOCOMO) with a **real sentence encoder** and a **held-out** test split (policy
+tuned on train, frozen, evaluated on unseen data): **100% poison rejection, 99.2% contradiction catch,
++63pt memory precision** vs. store-everything (36.3 → 99.4), **+29pt multi-hop QA integrity**
+(70.7 → 100). **Bound:** held-out public-corpus benchmark numbers, **not** live production-traffic
+metrics — and separate from the substrate research above (the gate is the shipping product; the
+substrate is the roadmap).
 
 ---
 
 ## The thesis
 
-**Govern what an AI agent *writes* to its memory, not just what it reads** — and the deeper claim
-the substrate embodies: **integrity as algebra, not policy.** Revocation is exact subtraction;
-"a conclusion survives iff it retains untainted support" is a theorem about the representation, not
-a rule you enforce over an opaque store. Because facts are stored as superposed codewords and
-derived facts are recomputed on read, governance is *structural* — and the same representation
-**composes** (derives unstored relationships) and can become **part of the model** (a differentiable
-read). Retrieval was the primitive of the RAG era; **governed, composable memory** is the primitive
-of the agent era.
+**Govern what an AI agent *writes* to its memory, not just what it reads** — and the deeper claim the
+substrate embodies: **integrity as algebra, not policy.** Revocation is exact subtraction;
+"a conclusion survives iff it retains untainted support" is a theorem about the representation, not a
+rule enforced over an opaque store. The same representation **composes** (derives unstored
+relationships), can become **part of the model** (a differentiable read), and — at the frontier — can
+be read as **computation**. Retrieval was the primitive of the RAG era; **governed, composable memory**
+is the primitive of the agent era. (Stated as a thesis the *results above bound*, not as a finished
+claim.)
 
 ---
 
 ## Methodology (why to trust the numbers)
 
-The results are trustworthy because of how they were produced. This is not a highlight reel.
+Not a highlight reel. The results are trustworthy because of *how* they were produced:
 
-- **Preregistration.** Every experiment had pass/fail criteria and kill conditions committed
-  **before** the run. First-run numbers headline; no post-hoc threshold shifts.
-- **Kept failures, and self-falsification.** Several experiments **falsified their own preregistered
-  hypotheses** — the author predicted a mechanism would work, measured that it didn't, and reported
-  the negative. (Two consecutive results ruled out the "obvious" levers before the working one was
-  found.) Those negatives are in the record, not sanded away.
-- **Clean passes treated as suspicious.** Every "it works perfectly" was interrogated — with fair
-  baselines (the forgetting result's *joint control*), ablations (the forward-pass result's read
-  ablation), and finite-difference gradient checks. Measurement bugs that would have faked a clean
-  pass were caught and fixed *before* the verdict.
-- **Honest bounds on the label.** The scope of every claim is stated with it.
+- **Preregistration.** Every experiment had pass/fail criteria and kill conditions committed **before**
+  the run. First-run numbers headline; no post-hoc threshold shifts.
+- **Kept failures and self-falsification.** Several experiments **falsified their own preregistered
+  hypotheses** and the negatives are in the record — e.g., the composition wall was *predicted* to be
+  liftable by a bind-tweak; it was measured **not** to be (WALL-CONFIRMED), and that negative is the
+  result.
+- **Clean passes treated as suspicious — and several would-be-false results were caught before the
+  verdict.** A sampling:
+  - The memory-as-computation escape appeared to "work" even for **random** factors (the on-demand
+    composition is self-consistent) — so the decisive test was made recovery-vs-ground-truth, **not**
+    the escape. Reported plainly.
+  - Factored-revocation's first run *looked* broken at large scale — traced to a **metric + threshold
+    artifact** (a hallucinated wrong fact counted as "derivable"), while the true revoked relationship
+    was **never** recovered. Fixed to a threshold-free fidelity metric before the verdict.
+  - The forward-pass and capacity results caught measurement bugs (a dependence-read-zero from
+    id-keying; a float32 finite-difference; a norm-diluted fidelity metric) via ablations and
+    finite-difference checks — fixed pre-verdict, no mechanism touched.
 
-A real research narrative has the texture of falsification; a fabricated one doesn't. That texture
-is the evidence.
-
----
-
-## Honest bounds (what's proven, and at what scale)
-
-Stated prominently, because the scope is the point:
-
-- **Lab / toy scale.** The substrate results use synthetic codewords at dimensions up to 8192; the
-  forward-pass demonstration uses a **small, untrained** transformer. These prove the *mechanisms*
-  (governance, non-destructive accumulation, capacity scaling, differentiable composition) — they
-  are **not** a trained-model-at-scale or a task-performance result.
-- **No production-traffic benchmark.** The gate's numbers are on **held-out public corpora** with a
-  real encoder — strong, but not live production traffic. The next proof is exactly that.
-- **Capacity is per-register.** The favorable envelope is per relation-register (≈ 0.07·D facts at
-  95% recall); a production knowledge base reaches scale by **sharding across relations** and
-  **raising dimension**, not by cramming one register.
-- **The forward-pass bridge is demonstrated-to-run, not trained-at-scale.** It runs and
-  differentiates at toy scale; training the differentiable read into a real model, and the
-  composition/capacity behavior at scale, are open.
-- **Traction is early.** This is research with a working SDK front, not a deployed platform.
-
-What is *proven*: governance is sound and complete (measured, zero leaks); accumulation is
-non-destructive within a scaling, gracefully-degrading capacity envelope; the read is a
-differentiable, load-bearing, attention-shaped component that composes derived facts in a forward
-pass. What is *not yet*: any of it at production scale or in a trained large model.
+A real research narrative has the texture of falsification. That texture is the evidence.
 
 ---
 
-## Roadmap
+## Honest bounds (what's proven vs. frontier — read this)
 
-1. **Train the differentiable substrate-read at scale** — the read is proven to run and
-   differentiate; the flagship is training it as a memory layer inside a real model.
-2. **Learn the substrate contents** via ∂loss/∂memory — the demonstration showed memory contents
-   are a learnable parameter; learning *what to store* is the natural next step.
-3. **The composition / capacity frontier** — same-relation composition, longer chains, and full-KB
-   capacity (the capacity envelope is favorable; the frontier is engineering it up).
-4. **Production-traffic validation** for the gate — from held-out public corpora to live agent
+Stated prominently, because the scope is the point.
+
+**Proven (measured, at the stated scale):**
+- Governance is **sound and complete** (zero leaks) — on the direct substrate *and* on the factored
+  representation (incl. the over-determined case).
+- Accumulation is **non-destructive within a scaling, gracefully-degrading capacity envelope.**
+- The read is a **differentiable, load-bearing, attention-shaped** component that composes derived
+  facts in a forward pass.
+- The composition **O(r²) wall is fundamental** to dense superposition (bind-tweaks and routers cannot
+  fix it — proven), and the **factorization escape** circumvents it **given a known factorization**
+  (∼880×, materialize-control-verified).
+- On the **clean planted case**, factors are **recoverable given k**, and **k is detectable** and
+  tracks effective rank.
+
+**Frontier / not yet (explicit):**
+- **All lab/toy scale.** Dimensions up to 8192; the forward-pass and memory-as-computation demos use a
+  **small, untrained** transformer / standalone substrate. **No production-traffic benchmark.**
+- **Memory-as-computation is a proof-of-possibility, bounded to r\* ≈ 8** — rank-1 *linear*
+  transformations, **no real neural adapters, no forward-pass at scale, no task-performance claim.**
+- **The factorization escape is "given known factorization."** *Discovery* on **messy / real /
+  approximate / unknown-k** knowledge is the **named open flagship** — untested here.
+- **The differentiable read is demonstrated-to-run, not trained-at-scale.**
+- **The gate** is validated on held-out public corpora, **not** live production traffic.
+- **Traction is early:** a shipping SDK front + a research record, not a deployed platform.
+
+---
+
+## Roadmap (the funded flagship)
+
+The factorization program has four rungs standing on the clean case — **escape** (§7), **recovery
+given k** (§8), **k-detection** (§8), **moat preserved on the factored form** (§9). The flagship is to
+carry them off the clean case and into a model:
+
+1. **Factor discovery for real / messy / approximate / unknown-k knowledge** — the escape's one hard
+   prerequisite; where the spectral gap blurs and recovery must survive noise.
+2. **Train the differentiable substrate-read into a real forward pass at scale**, and **learn the
+   memory contents** via ∂loss/∂memory (the read is proven differentiable; training it is the flagship).
+3. **Production-traffic validation** for the gate — from held-out public corpora to live agent
    deployments.
 
 ---
@@ -183,19 +308,24 @@ pass. What is *not yet*: any of it at production scale or in a trained large mod
 Enough to understand *what* and roughly *how*, without the production code:
 
 - **Storage.** Facts are encoded as high-dimensional **codewords** and superposed into a single
-  fixed-width vector (a vector-symbolic / holographic representation). Recall cost does not grow
-  with the number of stored facts.
+  fixed-width vector (a vector-symbolic / holographic representation). Recall cost does not grow with
+  the number of stored facts.
 - **Retrieval = attention.** Reading a fact is a correlation-and-cleanup that is **mathematically an
-  attention operation** (verified equal to a kernel-attention retrieval composed with a
-  softmax-attention cleanup, to machine precision) — which is why it slots into a forward pass.
+  attention operation** (kernel-attention retrieval composed with a softmax-attention cleanup, to
+  machine precision) — which is why it slots into a forward pass.
 - **Composition = recompute-on-read.** Derived relationships are **not stored**; they are recomputed
-  from their premises at read time. This is why revoking a premise automatically un-derives its
-  conclusions, and why composition is pivot-blind rather than a stored lookup.
-- **Governance = exact subtraction.** Revoking a source removes its exact contribution from the
-  superposition; a conclusion survives **iff** it retains an untainted derivation path.
+  from their premises at read time — which is why revoking a premise automatically un-derives its
+  conclusions, and why composition is pivot-blind. Its cost in a dense superposition is the O(r²) wall
+  (§6).
+- **Governance = exact subtraction.** Revoking a source removes its exact contribution; a conclusion
+  survives **iff** it retains an untainted derivation path.
+- **Factorization = store generators, generate on read.** When knowledge is factored, storing k
+  generators and generating facts on-demand avoids materializing the r facts together — which is what
+  escapes the wall (§7) while preserving governance structurally (§9).
 
-The specific representation, the composition mechanism, the governance implementation, and the
-capacity-tuned configuration are the private substrate and are **not** published here.
+The specific representation, the bind/composition algebra, the governance and factorization
+implementations, and the capacity-tuned configuration are the **private substrate** and are **not**
+published here.
 
 ---
 
