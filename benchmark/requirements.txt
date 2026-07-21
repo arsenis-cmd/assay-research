@@ -1,0 +1,5 @@
+# Verified with the versions in brackets; newer minors should be fine.
+numpy                      # [1.26]
+sentence-transformers>=2.3 # [2.3.1]  -> all-MiniLM-L6-v2 (injection / redundancy embeddings)
+transformers>=4.30         # [4.57]   -> facebook/bart-large-mnli (contradiction NLI)
+torch>=2.0                 # [2.8]    CPU is fine; the NLI passes dominate runtime

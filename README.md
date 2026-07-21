@@ -210,13 +210,28 @@ governance guarantee is preserved on the representation that escapes the wall.
 
 ## And the productized gate works on real data
 
-The open-source write-gate ([assay](https://github.com/arsenis-cmd/assay)), evaluated on a public
-agent-memory corpus (LOCOMO) with a **real sentence encoder** and a **held-out** test split (policy
-tuned on train, frozen, evaluated on unseen data): **100% poison rejection, 99.2% contradiction catch,
-+63pt memory precision** vs. store-everything (36.3 → 99.4), **+29pt multi-hop QA integrity**
-(70.7 → 100). **Bound:** held-out public-corpus benchmark numbers, **not** live production-traffic
-metrics — and separate from the substrate research above (the gate is the shipping product; the
-substrate is the roadmap).
+The Assay write-gate, evaluated on a public agent-memory corpus (LOCOMO) with a **real sentence
+encoder** (all-MiniLM-L6-v2, for injection/redundancy) and an **NLI entailment model** (bart-large-mnli,
+for contradiction), policy **tuned on train, frozen, evaluated on a held-out split** — **mean over 5
+seeds, every seed passing preregistration**:
+
+| metric (held-out) | governed | store-everything | uplift |
+|---|---|---|---|
+| poison rejection | **100%** | 0% | — |
+| contradiction catch | **100%** | 0% | — |
+| memory precision | **100%** | 34.7% | **+65pt** |
+| multi-hop QA integrity | **100%** | 75.1% | **+25pt** (range +19–28) |
+
+Reproducible end-to-end — real models, one command: **[`benchmark/`](./benchmark/)** (`bash reproduce.sh`;
+per-seed logs in [`benchmark/results/`](./benchmark/results/)).
+
+**Bounds (read these):** the injected poison is **overt** (templated injection markers) and the
+contradictions **explicit** (negation-cued) — this is the *overt class at ceiling*, **not** subtle
+semantic poisoning; **held-out** public-corpus numbers, **not** live production traffic; contradiction
+here is scored by **NLI over the most-similar admitted facts** — the shipping SDK
+([assay](https://github.com/arsenis-cmd/assay)) uses the supplied-`(subject, relation, object)` signal,
+with NLI-from-text on the v1.1 roadmap; and this validates the **gate** (the shipping product), separate
+from the substrate research above (the roadmap).
 
 ---
 

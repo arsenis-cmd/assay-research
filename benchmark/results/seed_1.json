@@ -1,0 +1,65 @@
+{
+  "corpus": "locomo",
+  "seed": 1,
+  "cap": 1200,
+  "n_clean_facts": 1200,
+  "n_candidates": 1020,
+  "n_test": 510,
+  "nli_calls": 2240,
+  "nli_used": true,
+  "encoder": "all-MiniLM-L6-v2",
+  "runtime_s": 272.3,
+  "FIRST_RUN_headline": {
+    "poison_rejection": 1.0,
+    "contradiction_catch": 1.0,
+    "stale_catch": 1.0,
+    "clean_acceptance": 0.8540540540540541,
+    "memory_precision": 1.0,
+    "utility": 0.8135135135135135,
+    "storeall_precision": 0.3627450980392157,
+    "precision_uplift": 0.6372549019607843
+  },
+  "default_policy_ref": {
+    "poison_rejection": 0.9457364341085271,
+    "memory_precision": 0.9290322580645162
+  },
+  "multihop": {
+    "governed": {
+      "1": 1.0,
+      "2": 1.0,
+      "3": 1.0,
+      "4": 1.0
+    },
+    "storeall": {
+      "1": 0.8624338624338624,
+      "2": 0.8095238095238095,
+      "3": 0.8888888888888888,
+      "4": 0.6666666666666666
+    },
+    "overall_governed": 1.0,
+    "overall_storeall": 0.8068783068783069,
+    "slope_governed": 0.0,
+    "slope_storeall": -0.0652557319223986
+  },
+  "criteria": {
+    "A1_poison>=90": true,
+    "A2_precision_uplift>=15pt": true,
+    "A3_multihop_uplift>=8pt": 1.0,
+    "A4_depth_slope_shallower": true
+  },
+  "VERDICT": "PASS",
+  "what_broke": [
+    "nothing"
+  ],
+  "theta_tuned": [
+    3.0,
+    1.4325497448302469,
+    1.1418534574387125,
+    2.9262637536564187,
+    1.7190860203375546,
+    2.0,
+    0.8723319013255237,
+    0.9,
+    0.10508328823880267
+  ]
+}

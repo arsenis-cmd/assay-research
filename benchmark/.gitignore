@@ -1,0 +1,7 @@
+# transient run outputs — the committed record is results/seed_*.json + SUMMARY.md
+results/real_locomo.json
+results/real_lme.json
+verify_seed0.*
+data/
+__pycache__/
+*.pyc
