@@ -98,6 +98,35 @@ be **an attention operation** (kernel-attention retrieval ∘ softmax-attention 
 attention is an identity here, not a metaphor. **Bound:** toy scale (D=256), **untrained** — this
 proves the read *runs and differentiates*, **not** any task-performance claim.
 
+### 4b. Validated on a real frozen Qwen3-4B — knowledge as governed model state
+
+*§4 proves the read runs and differentiates at toy scale; here the same governed memory runs inside a
+**real, frozen** Qwen3-4B — and it holds. Two results, both with **zero gradient steps at write time**
+(5-seed mean [min,max] throughout).*
+
+**Forgetting-free accumulation, at 4B.** With weights frozen, five disjoint fact-sets accumulate with
+**no forgetting** — first-task accuracy stays **flat 0.90–0.94** as later sets are added, where a
+sequential fine-tuning baseline **collapses to 0.18**. The non-destructive property of §2 survives the
+jump from a toy MLP to a real transformer.
+
+**Knowledge as state, read inside the forward pass.** A single algebraic write durably changes what the
+frozen model answers from a prompt containing **only the question, never the answer**:
+- store → answer **0.99 [0.97,1.00]**; with nothing stored, **0.00** — no leakage.
+- **the answer is state, not prompt** — re-map the register and ask the same questions: the answer
+  follows the **new** contents **1.00 [1.00,1.00]** and the **old** ones **0.00 [0.00,0.00]**.
+- **no forgetting** (retention **1.00**); **sound-complete revocation inside the forward pass** (§1,
+  now end-to-end through the model: revoked **0.03 [0.00,0.13]** / survivors **0.99 [0.93,1.00]**,
+  still **0.00 / 0.97** at 80 facts); **O(1) reads**; and **parity with in-context RAG** (**0.99** vs
+  0.93) — the claim is placement and properties, never accuracy superiority.
+- **relation-general** (six relations, five at 1.00 + one at 0.92) with a relation-independent key;
+  **capacity that bends, not cliffs** — graceful to 120 facts at **0.96**.
+
+**Bound:** 4B, single register, fictional-entity QA, load ≤120 measured; **semi-parametric** — the
+knowledge is governed *state*, not integrated into the weights (weight integration is unsolved by
+everyone). The frozen model's output rendering is a fixed per-word decoder, analogous to its own
+unembedding — characterized, not hidden. This is continual **knowledge** accumulation as governed
+state — **not** capability learning, which remains honestly open.
+
 ---
 
 ## Part III — Memory as computation (the frontier, and its honest limit)
