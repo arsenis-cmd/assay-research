@@ -19,6 +19,82 @@ source: **[assay →](https://github.com/arsenis-cmd/assay)**.
 
 ---
 
+## Part 0 — August 2026: the loop is closed — measured self-improvement, governed
+
+*New results, same discipline: pre-registered bars, held-out measurement, failures kept in the record.
+Everything below ran on a frozen 4B open-weights model on one laptop.*
+
+### 0.1 Self-improvement on real code, gated and held-out
+
+A standard code benchmark was split: **100 held-out problems that are never sampled and never trained
+on**, the rest available to the loop. Each generation, the current model attempts a slice of training
+problems; solutions that pass each problem's own unit tests become training data (**~85% of the data is
+the model's own verified work** per generation, the remainder disclosed reference solutions). A candidate
+successor is promoted **only** if it beats its predecessor on the held-out 100 by a pre-set margin *and*
+holds a full retention suite.
+
+| | held-out pass@1 | retention suite |
+|---|---|---|
+| generation 0 (base) | 0.63 | 1.00 |
+| generation 1 (promoted) | **0.65** | 1.00 |
+| generation 2 (promoted) | **0.67** | 1.00 |
+
+- The model gets **measurably better at code it has never seen**, mostly from data it generated and
+  verified itself — with **zero measured forgetting** at every gate.
+- The gate earns its keep on camera: a later candidate that scored **0.63** (worse than its predecessor)
+  was **refused** — nothing is promoted on vibes. Campaign in progress; the running record is gated, so
+  every number above is final regardless of how the campaign ends.
+- Every promotion is a versioned, revocable artifact. The base model is never modified in place.
+
+### 0.2 The same loop on an arithmetic-search task — certified end-to-end, with an honest stop
+
+**0.49 → 0.72** across three promoted generations on fresh held-out instances. The fourth candidate was
+rejected twice and the **pre-registered stop fired**: saturation ≈0.72 under this recipe, reported as
+saturation. A transfer probe on an unrelated code benchmark moved 0.62 → 0.66 (no degradation).
+Self-improvement loops that only ever report their wins are advertising; this one **stops itself and
+says why**.
+
+### 0.3 Real-world knowledge into the model itself — with falsifiers and a located gap
+
+48 curated real-world facts from the model's post-training-cutoff month. **32 consolidated**: the model
+answers them with **empty context — no retrieval, no notes** — after a floor filter proved the base
+model cannot answer them cold.
+
+- **Falsifiers pass:** answers survive with the context stripped (weights, not lookup); **revoking one
+  fact flips it back to unanswerable in both phrasings** while every untouched fact stays intact.
+- **Honest gap, disclosed:** trained-form recall is 0.97–1.0, but held-out *paraphrase* recall declines
+  0.83 → 0.53 as the store grows — the difference between remembering a sentence and knowing a fact,
+  located and measured. The next lever is identified and pre-registered.
+
+### 0.4 Repository memory: governed vs. retrieval, and per-source revocation
+
+29 code-symbol facts from a real repository. Held-out QA over them:
+
+| | accuracy | tokens per query |
+|---|---|---|
+| base model, no memory | 0.00 | — |
+| retrieval-context baseline | ~0.10 | 188 |
+| **governed memory** | **1.00** | **~30× fewer** |
+
+Then the ending that matters: **revoke one source file → exactly its 8 facts die, the other 21 stay at
+1.0**, and the base model is bit-identical to before the campaign ever ran.
+
+### 0.5 Self-acquisition under governance
+
+Inside a closed loop with **no human task specification**, the system detected a recurring latent skill
+from its own experience, acquired it (**0.875 → 1.0 against the true held-out function**), and — the
+part that matters — **refused an unverifiable candidate all three times it was offered**, admitting only
+what it could verify. In a companion campaign, the runtime monitor **auto-revoked** an acquired artifact
+whose host-side cost breached its pre-set bar (37.6× > 1.1×), restoring the base exactly. Acquisition is
+table stakes; *refusal and exact rollback* are the product.
+
+**Bound for all of Part 0:** one model family, lab benchmarks, single-machine scale. The mechanism
+underneath is private; what is public is the protocol — pre-registered bars, held-out-only headline
+numbers, retention measured at every gate, revocation demonstrated, and the saturation stop kept in the
+record.
+
+---
+
 ## Part I — Governed memory that accumulates without forgetting
 
 ### 1. Sound-complete revocation — provably surgical forgetting
