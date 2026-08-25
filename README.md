@@ -42,8 +42,13 @@ holds a full retention suite.
 - The model gets **measurably better at code it has never seen**, mostly from data it generated and
   verified itself — with **zero measured forgetting** at every gate.
 - The gate earns its keep on camera: a later candidate that scored **0.63** (worse than its predecessor)
-  was **refused** — nothing is promoted on vibes. Campaign in progress; the running record is gated, so
-  every number above is final regardless of how the campaign ends.
+  was **refused** — nothing is promoted on vibes.
+- **Campaign closed, honestly:** generation 3 was rejected twice (0.63, then 0.65 with 1.5× the data and
+  steps) and the **pre-registered stop fired** — saturation ≈0.67 under this recipe, reported as such. The
+  close-out transfer probe also found what the retention suite could not see: pass@1 on a *second, different*
+  code benchmark moved **0.84 → 0.70** on the deployed state. Target-distribution gains carried a
+  cross-distribution cost, the promotion gate was blind to it, and the fix (a transfer probe inside every
+  gate) is now part of the protocol. Wins and bills, same ledger.
 - Every promotion is a versioned, revocable artifact. The base model is never modified in place.
 
 ### 0.2 The same loop on an arithmetic-search task — certified end-to-end, with an honest stop
