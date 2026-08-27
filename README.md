@@ -100,6 +100,45 @@ record.
 
 ---
 
+## The campaign ledger
+
+Every result on this page comes out of a preregistered campaign: the pass/fail bar is committed to a file
+*before* the run, the run is seeded, each number traces to a saved artifact with a fixed hash, and the
+campaign is certified whether it succeeded or not. The ledger as of 2026-08-27:
+
+| | count |
+|---|---|
+| preregistered campaigns | **98** |
+| certificates written (some campaigns certify more than one arm) | **122** |
+| certificates whose headline is a **negative or a closed door** | **42** |
+| certificates that are **mixed** — a positive with a measured cost attached | **61** |
+| certificates whose headline is a **clean positive** | **19** |
+| campaigns containing a **retraction, burial, re-scope, or invalidation** of one of my own claims | **29** |
+
+Counting method, so it can be checked: campaigns are directories containing a `PREREG.md`; certificates are
+files matching `CERTIFIED*.md`; the last row counts certificates containing retraction, amendment, re-scope,
+or invalidation language. Roughly a third of the record consists of me writing down that something I believed
+turned out to be wrong.
+
+### Four instruments I caught lying
+
+Measurement error is the default failure mode of this kind of work, so the controls are the product:
+
+- **Perplexity** — blind in *both* directions. One artifact lost 62% of its retention while perplexity sat
+  *below* baseline; another looked healthy on perplexity and was a corpse. Sign-inverted, not merely noisy.
+- **Training loss** — cross-entropy converged to 0.0000 on artifacts that then failed completely on fresh
+  inputs from the same distribution. Perfect fit is not an install.
+- **A retention battery** — scored a flat 1.00 while the model quietly lost 14 points on a second,
+  different benchmark. It only catches what it measures, which is why a transfer probe now sits inside the gate.
+- **A decode budget** — a token cap truncated 23% of reasoning traces before they reached an answer and
+  scored them wrong, producing a confident, entirely inverted finding that survived two reports before its
+  own diagnostic overturned it.
+
+The last one is the honest shape of this work: the instrument that caught the error was one I had
+preregistered against myself.
+
+---
+
 ## Part I — Governed memory that accumulates without forgetting
 
 ### 1. Sound-complete revocation — provably surgical forgetting
