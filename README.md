@@ -108,9 +108,9 @@ campaign is certified whether it succeeded or not. The ledger as of 2026-08-28:
 
 | | count |
 |---|---|
-| preregistered campaigns | **99** |
-| certificates written (some campaigns certify more than one arm) | **122** |
-| certificates whose headline is a **negative or a closed door** | **42** |
+| preregistered campaigns | **103** |
+| certificates written (some campaigns certify more than one arm) | **123** |
+| certificates whose headline is a **negative or a closed door** | **43** |
 | certificates that are **mixed** — a positive with a measured cost attached | **61** |
 | certificates whose headline is a **clean positive** | **19** |
 | campaigns containing a **retraction, burial, re-scope, or invalidation** of one of my own claims | **29** |
