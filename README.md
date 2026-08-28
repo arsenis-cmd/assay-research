@@ -104,11 +104,11 @@ record.
 
 Every result on this page comes out of a preregistered campaign: the pass/fail bar is committed to a file
 *before* the run, the run is seeded, each number traces to a saved artifact with a fixed hash, and the
-campaign is certified whether it succeeded or not. The ledger as of 2026-08-27:
+campaign is certified whether it succeeded or not. The ledger as of 2026-08-28:
 
 | | count |
 |---|---|
-| preregistered campaigns | **98** |
+| preregistered campaigns | **99** |
 | certificates written (some campaigns certify more than one arm) | **122** |
 | certificates whose headline is a **negative or a closed door** | **42** |
 | certificates that are **mixed** — a positive with a measured cost attached | **61** |
