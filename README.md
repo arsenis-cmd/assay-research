@@ -1,14 +1,14 @@
-# Governed, Composable Agent Memory — measured results
+# Assay — the research record
 
-*A research program on agent memory that can be **governed** (revoke a bad source and everything
-derived from it becomes underivable, provably), **accumulated without forgetting**, made a
-**differentiable part of a transformer's forward pass**, and — at the frontier — read as
-**computation**, not just storage. This page leads with the measured results and states the honest
-bound on every one. The production substrate implementation is private; what follows is **what was
-proven, at what scale, and how it was measured** — not the moat code.*
+*Continual learning for frozen models. New skills and facts are installed into a pretrained model as small
+modules that switch on only for their own domain and can be removed exactly, so the base model never changes
+and nothing it already knew is overwritten. The program started from governed agent memory (Parts I–III
+below) and now spans skills, facts, a latent workspace, and world models. This page leads with measured
+results and states the bound on every one. Production implementations are private; what follows is **what
+was measured, at what scale, and how**.*
 
-The productized front — a drop-in write gate for [Mem0](https://github.com/mem0ai/mem0) — is open
-source: **[assay →](https://github.com/arsenis-cmd/assay)**.
+Website: **[assay-ai.dev](https://assay-ai.dev)** · open-source write gate: **[assay-gate](https://github.com/arsenis-cmd/assay-gate)**
+(`pip install assay-gate`) · governed memory for local models: **[assay-memory](https://github.com/arsenis-cmd/assay-memory)**
 
 > **How to read this.** Every result below is preregistered (pass/fail committed before the run),
 > seeded, and reproducible; failures are kept in the record (see *Methodology*). Claims are stated
@@ -16,6 +16,42 @@ source: **[assay →](https://github.com/arsenis-cmd/assay)**.
 > and the frontier results (memory-as-computation, the factorization escape, discovery) are
 > conditional proofs-of-possibility on constructed cases — **not** solved systems. Read it as a
 > research record, not a pitch.
+
+---
+
+## September 2026 — skills, facts, and the workspace
+
+*Same discipline: bars set before each run, paired measurement on held-out data, failures kept. Frozen
+Qwen3-4B unless stated.*
+
+**The frame.** A capability is a function, a fact is a point, and reasoning over time is a process.
+Functions install. Points need an interface before they compose. Processes need a workspace.
+
+| Result | Measured | Bound |
+|---|---|---|
+| One installed reasoning operation (~10k parameters), held-out domains | 0.73 → 0.94; 10-shot prompting 0.78; the rule described in the prompt 0.70 | A skill, not new competence: it transfers across content, never to neighbouring operations |
+| Five operations live at once, built from the model's own verified answers | 0.82 – 0.96; unrelated skills exactly unchanged; base weights bit-identical | Synthetic operation families; step-by-step state tracking was refused three times |
+| Accumulation under a functional-invariance constraint | 23/23 consolidated facts alive after 5 generations (vs 3/11 without) | The cost to new learning grows with every generation |
+| Installed facts inside reasoning: read in place vs an isolated single-hop lookup | recall on the exact edited question 0.71 → 0.93; multi-hop with edited facts (MQuAKE) 0.30 → 0.44 | Composition gained +0.07 against a +0.20 bar |
+| A supervised usage adapter on edited multi-hop questions | +0.10, 95% CI [0.04, 0.16]; +0.11 on unrelated multi-hop questions | Outcome RL (GRPO) collapsed twice; one round of expert iteration added +0.01 |
+| LLM plus a world model with installed rules, vs the LLM given the rules in its prompt | 0.98 vs 0.20; scrambling the installed rule removes the whole gain | One environment, templated language |
+| Rules in a learned robot world model, under a stream of contradicting rules | installed rules co-reside (0.82 / 0.59); sequential fine-tuning drops the first rule to 0.06 | For a single rule, fine-tuning the prediction head is cheaper and better |
+| Code: choose among samples by predicted execution outcome vs by likelihood | 0.35 vs 0.15 on problems the model fails; replicated (0.325 vs 0.175) | 40 tasks, plus 20 in the replication |
+
+**What moved the fact result.** Most of the gap between recalling an installed fact and using it was the
+*read*, not the storage: the same delta answers an isolated, format-matched query far better than it answers
+in place mid-chain. The engram is best queried like a tool.
+
+**Open: the workspace.** Tracking a permutation (S5) is not solvable in one forward pass even after full
+fine-tuning — Qwen3-0.6B, Coconut's recipe, 60 epochs: 0.185 against chance 0.20 — while written
+step-by-step reasoning solved it (1.00) in our earlier run. Whether a latent workspace can replace the written
+steps is being tested with a faithful Coconut replication.
+
+**Negative results, kept.** Outcome RL for fact use collapsed at ~200 steps in two runs (a context-independent
+phrasing drift: asking which *city* where the question needed a *country*). Our first latent-reasoning model
+scored the same with its thoughts replaced by averages or by another example's thoughts. No additive module has
+carried step-by-step simulation. A full fine-tune lost 62% of its question-answering knowledge at unchanged
+perplexity, which is why retention here is measured with question batteries.
 
 ---
 
@@ -495,7 +531,10 @@ published here.
 
 ## Links & contact
 
-- **[assay](https://github.com/arsenis-cmd/assay)** — the open-source drop-in write gate for Mem0 (the usable product).
+- **[assay-ai.dev](https://assay-ai.dev)** — the program, the results, and contact.
+- **[assay-gate](https://github.com/arsenis-cmd/assay-gate)** — the open-source write-path gate for agent memory (`pip install assay-gate`).
+- **[assay-memory](https://github.com/arsenis-cmd/assay-memory)** — governed memory for local models: facts fold into the weights and revoke exactly.
+- **[assay](https://github.com/arsenis-cmd/assay)** (archived) — the earlier drop-in write gate for Mem0.
 - Research & collaboration: **[@arsenis-cmd](https://github.com/arsenis-cmd)** (open an issue, or reach out).
 
 *Arsenios Papachristos. Results are from a preregistered, seeded, reproducible research record.*
